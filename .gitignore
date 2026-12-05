@@ -1,0 +1,29 @@
+# Local environment and secret files
+.env
+.env.*
+*.local
+*.local.js
+*.local.json
+local-config.*
+config.local.*
+secrets.*
+*secret*.json
+*secret*.js
+*.key
+*.pem
+*.p12
+*.pfx
+credentials.json
+client_secret*.json
+.clasp.json
+
+# Dependencies and build artifacts
+node_modules/
+dist/
+build/
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
