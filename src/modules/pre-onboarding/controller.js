@@ -61,6 +61,10 @@
     document.getElementById('intakeRelievingLetter').checked =
       operations.relievingLetterStatus === 'ready';
     document.getElementById('intakeBgvStatus').value = operations.bgvStatus || 'pending';
+    const bgvChk = document.getElementById('intakeBgvVerified');
+    if (bgvChk) {
+      bgvChk.checked = ['ready', 'cleared'].includes(String(operations.bgvStatus || joinee.bgvStatus || joinee.BGV_Status || '').trim().toLowerCase());
+    }
     document.getElementById('intakeTownshipOptIn').checked = !!operations.townshipQuartersOptIn;
     document.getElementById('intakeShuttleOptIn').checked = !!operations.shuttlePickupOptIn;
     renderUploadedDocuments(joinee);
@@ -262,7 +266,9 @@
     }
 
     try {
-      const bgvVal = document.getElementById('intakeBgvStatus').value;
+      const bgvChk = document.getElementById('intakeBgvVerified');
+      const rawBgvSelect = document.getElementById('intakeBgvStatus').value;
+      const bgvVal = (bgvChk && bgvChk.checked) ? 'ready' : rawBgvSelect;
       global.TNGLPreOnboardingService.submitIntake(joinee, {
         intakeSource: document.getElementById('intakeSource').value,
         resignationAccepted: document.getElementById('intakeResignationAccepted').checked,
@@ -278,10 +284,14 @@
         townshipQuartersOptIn: document.getElementById('intakeTownshipOptIn').checked,
         shuttlePickupOptIn: document.getElementById('intakeShuttleOptIn').checked
       });
-      const isBgvReady = ['ready', 'cleared'].includes(String(bgvVal || '').trim().toLowerCase());
+      const isBgvReady = (bgvChk && bgvChk.checked) || ['ready', 'cleared'].includes(String(bgvVal || '').trim().toLowerCase());
+      joinee.bgvVerified = isBgvReady;
       joinee.bgvStatus = isBgvReady ? 'Cleared' : bgvVal;
       joinee.BGV_Status = isBgvReady ? 'Cleared' : bgvVal;
-      joinee.backgroundVerification = bgvVal;
+      joinee.backgroundVerification = isBgvReady ? 'Ready' : bgvVal;
+      if (joinee.operations && typeof joinee.operations === 'object') {
+        joinee.operations.bgvStatus = isBgvReady ? 'ready' : bgvVal;
+      }
       if (joinee.intake && typeof joinee.intake === 'object') {
         joinee.intake.backgroundVerification = bgvVal;
         joinee.intake.bgvStatus = bgvVal;

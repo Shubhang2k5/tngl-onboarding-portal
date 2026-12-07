@@ -51,6 +51,11 @@ function normalizeHrVerified_(value) {
 
 function extractRawBgv_(record) {
   if (!record || typeof record !== 'object') return '';
+  if (record.bgvVerified === true || record.BGV_Verified === true ||
+      String(record.bgvVerified || '').trim().toLowerCase() === 'true' ||
+      String(record.BGV_Verified || '').trim().toLowerCase() === 'true') {
+    return 'Cleared';
+  }
   const ops = record.operations && typeof record.operations === 'object' ? record.operations : {};
   const intake = record.intake && typeof record.intake === 'object' ? record.intake : {};
   const pre = record.preOnboarding && typeof record.preOnboarding === 'object' ? record.preOnboarding : {};

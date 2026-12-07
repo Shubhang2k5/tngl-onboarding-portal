@@ -290,6 +290,7 @@ function addNewJoineeFromTeams(e) {
   const dojInput = document.getElementById('newJoineeDoj').value.trim();
   const department = document.getElementById('newJoineeDepartment').value.trim();
   const intakeSource = document.getElementById('newJoineeIntakeSource').value;
+  const bgvVerified = !!(document.getElementById('newJoineeBgvVerified') && document.getElementById('newJoineeBgvVerified').checked);
   if (!parseDojDate(dojInput)) {
     showToast('Enter a valid DOJ (e.g. 03 Dec 2026)', { target: 'hr' });
     return;
@@ -315,9 +316,14 @@ function addNewJoineeFromTeams(e) {
     department,
     operations: {
       intakeSource,
+      bgvStatus: bgvVerified ? 'ready' : 'pending',
       offerAcceptedAt: new Date().toISOString(),
       candidateActivityAt: new Date().toISOString()
     },
+    bgvVerified,
+    bgvStatus: bgvVerified ? 'Cleared' : 'pending',
+    BGV_Status: bgvVerified ? 'Cleared' : 'pending',
+    backgroundVerification: bgvVerified ? 'Ready' : 'pending',
     doj,
     daysSinceDoj: computeDaysSinceDoj(doj, 0),
     docs: {},
@@ -343,9 +349,9 @@ function addNewJoineeFromTeams(e) {
         joinee: newJ,
         passcode,
         portalUrl,
-        sendWelcomeEmail: false
+        sendWelcomeEmail: bgvVerified
       })
-    : syncJoineeToSheet(newJ, true);
+    : syncJoineeToSheet(newJ, bgvVerified);
   if (syncPromise && typeof syncPromise.then === 'function') {
     syncPromise.then(res => {
       const data = res && res.data ? res.data : null;

@@ -659,7 +659,8 @@ window.TNGLAppView = `<!-- ==================== TOP PRESENTATION MODE BAR ======
           </select>
         </div>
       </div>
-      <button type="submit" class="teams-btn-primary" style="width:100%;justify-content:center;">Add &amp; Send Link</button>
+      <label class="field-label intake-check" style="margin:6px 0 10px;"><input id="newJoineeBgvVerified" type="checkbox" /> BGV Verified (Send Portal Credentials Email)</label>
+      <button type="submit" class="teams-btn-primary" style="width:100%;justify-content:center;">Add &amp; Save Candidate</button>
     </form>
 
     <div>
@@ -863,9 +864,10 @@ window.TNGLAppView = `<!-- ==================== TOP PRESENTATION MODE BAR ======
         <label class="field-label intake-check"><input id="intakeBuyout" type="checkbox" /> Notice buyout approved</label>
       </div>
       <label class="field-label intake-check"><input id="intakeRelievingLetter" type="checkbox" /> Relieving letter ready</label>
+      <label class="field-label intake-check" style="margin:6px 0;"><input id="intakeBgvVerified" type="checkbox" onchange="var sel=document.getElementById('intakeBgvStatus');if(sel){sel.value=this.checked?'ready':'pending';}" /> BGV Verified (Send Portal Credentials Email)</label>
       <div class="field-group">
         <label class="field-label" for="intakeBgvStatus">Background verification</label>
-        <select id="intakeBgvStatus" class="field-select">
+        <select id="intakeBgvStatus" class="field-select" onchange="var chk=document.getElementById('intakeBgvVerified');if(chk){chk.checked=(this.value==='ready'||this.value==='cleared');}">
           <option value="pending">Pending</option>
           <option value="in_progress">In progress</option>
           <option value="ready">Ready</option>
