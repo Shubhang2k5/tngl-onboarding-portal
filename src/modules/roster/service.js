@@ -412,8 +412,8 @@
       ? (loc.origin + loc.pathname)
       : ((global.SITE_DATA && global.SITE_DATA.PORTAL_BASE_URL) || 'https://shubhang2k5.github.io/tngl-onboarding-portal/');
     const cleanBase = String(base || '').split('?')[0];
-    if (!cleanBase) return 'https://shubhang2k5.github.io/tngl-onboarding-portal/?view=portal';
-    return `${cleanBase}?view=portal`;
+    if (!cleanBase) return 'https://shubhang2k5.github.io/tngl-onboarding-portal/?view=joinee';
+    return `${cleanBase}?view=joinee`;
   }
 
   async function resetCandidatePasscode(joinee, portalUrl) {
@@ -483,24 +483,23 @@
   async function verifyActiveSession() {
     const session = getJoineeSession();
     if (!session || !session.token) return { active: false };
-    if (session.authSource === 'fallback' || session.authSource === 'local') {
-      return { active: true };
-    }
-    const demoAuth = (global.SITE_DATA && global.SITE_DATA.demoAuth) || {};
-    const demoToken = String(demoAuth.token || 'TNGL-7K9P2A').trim().toUpperCase();
-    if (String(session.token).trim().toUpperCase() === demoToken) {
-      return { active: true };
-    }
     const diag = getAppsScriptDiagnostics();
-    if (!diag.isConfigured) return { active: true };
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+    if (!diag.isConfigured || !isOnline) {
+      return { active: true };
+    }
     const remote = await postAppsScript({
       action: 'checkSession',
       token: session.token
-    });
+    }, { timeoutMs: 4000 });
     if (remote.status === 'confirmed' && remote.data && remote.data.active === true) {
       return { active: true };
     }
     if (remote.data && remote.data.active === false) {
+      const isFallbackSession = session.authSource === 'fallback' || session.authSource === 'local';
+      if (isFallbackSession && remote.data.notFound === true) {
+        return { active: true };
+      }
       return {
         active: false,
         error: remote.data.error || 'Your portal access has been revoked or removed by HR. Please contact HR Desk if you believe this is an error.'

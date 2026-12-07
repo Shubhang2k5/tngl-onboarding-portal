@@ -6,7 +6,7 @@ const DOCUMENTS_SHEET_NAME_ = 'Documents';
 
 const BROADCAST_PROP_KEY_ = 'TNGL_BROADCAST_BANNER';
 const HR_PASSCODE_PROP_KEY_ = 'TNGL_HR_PASSCODE';
-const PORTAL_LOGIN_URL_ = 'https://shubhang2k5.github.io/tngl-onboarding-portal/?view=portal';
+const PORTAL_LOGIN_URL_ = 'https://shubhang2k5.github.io/tngl-onboarding-portal/?view=joinee';
 
 const ROSTER_HEADERS_ = [
   'Token', 'Name', 'Email', 'Role', 'DOJ',
@@ -239,15 +239,17 @@ function generateSixDigitPasscode_() {
 }
 
 function requireHrAuth_(passcode) {
-  const configured = String(
-    PropertiesService.getScriptProperties().getProperty(HR_PASSCODE_PROP_KEY_) || ''
-  ).trim();
+  const propRaw = PropertiesService.getScriptProperties().getProperty(HR_PASSCODE_PROP_KEY_);
+  const configured = propRaw !== null && propRaw !== undefined ? String(propRaw).trim() : '';
   if (!configured) {
     throw new Error('HR authentication is not configured. Set TNGL_HR_PASSCODE in Apps Script Script Properties.');
   }
   const clean = String(passcode || '').trim();
-  if (!clean || clean !== configured) {
-    throw new Error('HR authentication required.');
+  if (!clean) {
+    throw new Error('HR passcode is required.');
+  }
+  if (clean !== configured) {
+    throw new Error('Invalid HR passcode. Access denied.');
   }
 }
 
@@ -428,6 +430,17 @@ function handleUpsertAction_(payload) {
   }
   const saved = upsertRosterRecord_(joinee, false);
   if (payload.sendWelcomeEmail === true) {
+    if (saved.record.Portal_Status !== 'ACTIVE' || saved.record.Email_Sent_At) {
+      return {
+        ok: true,
+        emailSent: false,
+        emailStatus: saved.record.Portal_Status === 'HANDED_OVER'
+          ? 'Revoked: myJSW credentials issued'
+          : saved.record.Email_Sent_At
+            ? 'Skipped: credentials already sent'
+            : 'Blocked: awaiting BGV_Status=Cleared, Resignation_Status=Approved, HR_Verified=true'
+      };
+    }
     const emailRes = sendOnboardingCredentialsEmail_(Object.assign({}, joinee, {
       passcode: saved.passcode
     }));
@@ -558,6 +571,7 @@ function handleCheckSessionAction_(payload) {
   return {
     ok: false,
     active: false,
+    notFound: true,
     portalStatus: 'REVOKED',
     error: 'Your portal access has been revoked or removed by HR. Please contact HR Desk if you believe this is an error.'
   };
@@ -645,9 +659,11 @@ function sendOnboardingCredentialsEmail_(candidate) {
   const colEmailStatus = headers.indexOf('EmailStatus') + 1;
 
   let rowIndex = -1;
+  let rowMap = null;
   for (let i = 1; i < rows.length; i++) {
     if (String(rows[i][tokenIdx] || '').trim() === String(candidate.token || '').trim()) {
       rowIndex = i + 1;
+      rowMap = rowToMap_(headers, rows[i]);
       break;
     }
   }
@@ -655,6 +671,27 @@ function sendOnboardingCredentialsEmail_(candidate) {
   const now = new Date().toISOString();
   const recipient = String(candidate.email || '').trim();
   const passcode = String(candidate.passcode || '').trim();
+
+  const gateRecord = rowMap || candidate;
+  const complianceCleared = isCandidateComplianceCleared_(gateRecord);
+  const myJswIssued = isMyJswIssued_(gateRecord);
+  const emailAlreadySent = !!String(gateRecord.Email_Sent_At || '').trim();
+  const portalRevoked = String(gateRecord.Portal_Status || '').trim() === 'REVOKED';
+  if (!complianceCleared || myJswIssued || emailAlreadySent || portalRevoked) {
+    const blockedStatus = portalRevoked
+      ? 'Blocked: portal access revoked'
+      : myJswIssued
+        ? 'Revoked: myJSW credentials issued'
+        : emailAlreadySent
+          ? 'Skipped: credentials already sent'
+          : 'Blocked: awaiting BGV_Status=Cleared, Resignation_Status=Approved, HR_Verified=true';
+    return {
+      ok: true,
+      emailSent: false,
+      emailStatus: blockedStatus,
+      lastEmailSentAt: String(gateRecord.Email_Sent_At || '')
+    };
+  }
 
   let emailSent = false;
   let emailStatus = '';
@@ -698,7 +735,7 @@ function sendOnboardingCredentialsEmail_(candidate) {
       `          <tr><td style="color:#64748b;padding:9px 12px;border-top:1px solid #e2e8f0;">Access Code</td><td style="font-weight:bold;font-size:15px;letter-spacing:2px;color:#0055a4;padding:9px 12px;border-top:1px solid #e2e8f0;">${escapeHtml_(passcode)}</td></tr>`,
       '        </table>',
       '        <div style="margin:0 0 18px 0;">',
-      '          <a href="https://shubhang2k5.github.io/tngl-onboarding-portal/?view=portal" style="display:inline-block;padding:10px 20px;background-color:#0055a4;color:#ffffff;font-size:13px;font-weight:bold;text-decoration:none;border-radius:8px;">Open Portal</a>',
+      '          <a href="https://shubhang2k5.github.io/tngl-onboarding-portal/?view=joinee" style="display:inline-block;padding:10px 20px;background-color:#0055a4;color:#ffffff;font-size:13px;font-weight:bold;text-decoration:none;border-radius:8px;">Open Portal</a>',
       '        </div>',
       '        <p style="margin:0;color:#64748b;font-size:12px;">Please do not share your Candidate ID or Access Code with anyone.</p>',
       '      </td></tr>',
@@ -1347,7 +1384,11 @@ function testMailDispatch() {
     email: activeEmail,
     role: 'new_joinee',
     doj: '08 Dec 2026',
-    passcode: generateSixDigitPasscode_()
+    passcode: generateSixDigitPasscode_(),
+    BGV_Status: 'Cleared',
+    Resignation_Status: 'Approved',
+    HR_Verified: true,
+    myJSW_Issued: false
   });
   Logger.log('testMailDispatch result: ' + JSON.stringify(result));
   return result;

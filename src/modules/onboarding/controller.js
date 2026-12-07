@@ -74,7 +74,7 @@ function computeTopBottleneck(ownerFilter = teamsOwnerFilter) {
 function isExplicitHrWorkspaceMode() {
   const params = new URLSearchParams(window.location.search);
   const view = String(params.get('view') || '').trim().toLowerCase();
-  if (view === 'portal') return false;
+  if (view === 'joinee' || view === 'portal') return false;
   if (view === 'teams' || view === 'hr' || view === 'split' || view === 'workspace') return true;
   if (typeof TNGLAuthService !== 'undefined' && TNGLAuthService.getHrSession()) return true;
   return false;
@@ -83,7 +83,7 @@ function isExplicitHrWorkspaceMode() {
 function isCandidatePortalMode() {
   const params = new URLSearchParams(window.location.search);
   const view = String(params.get('view') || '').trim().toLowerCase();
-  if (view === 'portal') {
+  if (view === 'joinee' || view === 'portal') {
     try { sessionStorage.setItem('tngl_portal_mode', 'portal'); } catch (e) {}
     return true;
   }
@@ -94,12 +94,6 @@ function isCandidatePortalMode() {
   try {
     if (sessionStorage.getItem('tngl_portal_mode') === 'portal') return true;
   } catch (e) {}
-  if (typeof TNGLAuthService !== 'undefined') {
-    const session = TNGLAuthService.getJoineeSession();
-    if (session && session.role === 'candidate' && !TNGLAuthService.getHrSession()) {
-      return true;
-    }
-  }
   return false;
 }
 
@@ -175,8 +169,7 @@ function switchTeamsTab(tab) {
 }
 
 function switchRole(role) {
-  const hasCandidateSession = typeof TNGLAuthService !== 'undefined' && !!TNGLAuthService.getJoineeSession();
-  if (isCandidatePortalMode() || hasCandidateSession) {
+  if (isCandidatePortalMode()) {
     return;
   }
   const target = joinees.find(x => x.role === role);
@@ -235,9 +228,8 @@ function renderMobileApp() {
   document.getElementById('tokenProfileMeta').textContent = `${roleLabel} · Joined ${j.doj} · Day ${ev.currentOnboardingDay}`;
   updateConnectivityBadge();
 
-  const hasCandidateSession = !!(session && session.token);
   const roleWrap = document.getElementById('roleSwitcherWrap');
-  if (roleWrap) roleWrap.style.display = (isLockedByTokenUrl || isCandidatePortalMode() || hasCandidateSession) ? 'none' : 'grid';
+  if (roleWrap) roleWrap.style.display = (isLockedByTokenUrl || isCandidatePortalMode()) ? 'none' : 'grid';
 
   const njBtn = document.getElementById('roleNewJoinee');
   const inBtn = document.getElementById('roleIntern');
@@ -303,12 +295,13 @@ function checkJoineeAuthGate() {
   }
   if (appShell) {
     appShell.classList.toggle('auth-locked', !isAuthed);
-    appShell.classList.toggle('candidate-portal-only', portalOnly || isAuthed);
+    appShell.classList.toggle('candidate-portal-only', portalOnly);
   }
   gate.classList.toggle('open', !isAuthed);
 
   const devFillRow = document.getElementById('joineeDevFillRow');
-  const isExplicitPortalQuery = new URLSearchParams(window.location.search).get('view') === 'portal';
+  const viewParam = String(new URLSearchParams(window.location.search).get('view') || '').trim().toLowerCase();
+  const isExplicitPortalQuery = viewParam === 'joinee' || viewParam === 'portal';
   const allowDevFill = !portalOnly &&
     !isExplicitPortalQuery &&
     typeof SITE_DATA !== 'undefined' &&
@@ -322,7 +315,7 @@ function checkJoineeAuthGate() {
   const demoBar = document.querySelector('.demo-mode-bar');
   const hrSession = TNGLAuthService.getHrSession();
   if (demoBar) {
-    demoBar.classList.toggle('standalone-hidden', portalOnly || !(hrSession && hrSession.authenticated));
+    demoBar.classList.toggle('standalone-hidden', portalOnly || (!isAuthed && !(hrSession && hrSession.authenticated)));
   }
   if (!isAuthed) {
     const tokenInput = document.getElementById('joineeLoginToken');
@@ -338,6 +331,12 @@ function checkJoineeAuthGate() {
 }
 
 window.addEventListener('hashchange', () => {
+  if (isCandidatePortalMode()) {
+    if (window.location.hash) {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    setViewMode('mobile');
+  }
   if (typeof TNGLAuthService !== 'undefined' && !TNGLAuthService.getJoineeSession()) {
     if (window.location.hash) {
       history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -468,8 +467,9 @@ function checkHrAuthGate() {
   }
   gate.classList.toggle('open', !portalOnly && !isAuthed);
   const demoBar = document.querySelector('.demo-mode-bar');
+  const joineeSession = TNGLAuthService.getJoineeSession();
   if (demoBar) {
-    demoBar.classList.toggle('standalone-hidden', portalOnly || !isAuthed);
+    demoBar.classList.toggle('standalone-hidden', portalOnly || (!isAuthed && !(joineeSession && joineeSession.token)));
   }
 }
 

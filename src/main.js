@@ -81,7 +81,7 @@
     (function applyInstantBootGates() {
       const params = new URLSearchParams(window.location.search);
       const viewParam = String(params.get('view') || '').trim().toLowerCase();
-      let isPortal = viewParam === 'portal';
+      let isPortal = viewParam === 'joinee' || viewParam === 'portal';
       if (isPortal) {
         try { sessionStorage.setItem('tngl_portal_mode', 'portal'); } catch (e) {}
       } else if (viewParam === 'teams' || viewParam === 'hr' || viewParam === 'split' || viewParam === 'workspace') {
@@ -89,11 +89,6 @@
       } else {
         try {
           isPortal = sessionStorage.getItem('tngl_portal_mode') === 'portal';
-          if (!isPortal) {
-            const rawJ = sessionStorage.getItem('tngl_joinee_session');
-            const rawH = localStorage.getItem('tngl_hr_session');
-            if (rawJ && !rawH) isPortal = true;
-          }
         } catch (e) {}
       }
       const wrap = document.getElementById('workspaceWrap');

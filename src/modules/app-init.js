@@ -37,6 +37,10 @@ window.initializeApplication = async function () {
     const res = await TNGLAuthService.verifyActiveSession();
     if (res && res.active === false) {
       TNGLAuthService.clearJoineeSession();
+      document.querySelectorAll('.overlay.open, .overlay.active').forEach((el) => {
+        if (typeof closeOverlay === 'function' && el.id) closeOverlay(el.id);
+        else el.classList.remove('open', 'active');
+      });
       if (typeof checkJoineeAuthGate === 'function') checkJoineeAuthGate();
       const errEl = document.getElementById('joineeLoginError');
       if (errEl) {
@@ -45,6 +49,7 @@ window.initializeApplication = async function () {
       }
     }
   }
+  window.enforceLiveSessionOrLock = enforceLiveSessionOrLock;
 
   enforceLiveSessionOrLock();
 

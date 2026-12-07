@@ -71,7 +71,7 @@ function renderAll() {
 function parseUrlTokenOnBoot() {
   const params = new URLSearchParams(window.location.search);
   const viewParam = (params.get('view') || '').trim().toLowerCase();
-  if (viewParam === 'portal') {
+  if (viewParam === 'joinee' || viewParam === 'portal') {
     currentViewMode = 'mobile';
   } else if (viewParam === 'teams' || viewParam === 'hr') {
     currentViewMode = 'teams';

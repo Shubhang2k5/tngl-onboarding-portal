@@ -398,6 +398,13 @@ async function loadFromGoogleSheet(silent) {
       if (unsyncedLocal.length) {
         joinees = [...unsyncedLocal, ...joinees];
       }
+      const currentSession = typeof TNGLAuthService !== 'undefined' ? TNGLAuthService.getJoineeSession() : null;
+      if (currentSession && currentSession.authSource === 'sheet' && currentSession.token) {
+        const stillActive = data.joinees.some(row => String(row.token || '').trim().toUpperCase() === String(currentSession.token).trim().toUpperCase());
+        if (!stillActive && typeof window.enforceLiveSessionOrLock === 'function') {
+          window.enforceLiveSessionOrLock();
+        }
+      }
       if (activeFallbackCandidate && !joinees.some(x => String(x.token || '').trim().toUpperCase() === String(activeFallbackCandidate.token || '').trim().toUpperCase())) {
         joinees.unshift(activeFallbackCandidate);
       }

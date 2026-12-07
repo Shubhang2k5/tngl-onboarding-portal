@@ -88,7 +88,7 @@ function getPersonalQrUrl(j) {
   const base = isWebHosted
     ? (window.location.origin + window.location.pathname)
     : ((typeof SITE_DATA !== 'undefined' && SITE_DATA.PORTAL_BASE_URL) ? SITE_DATA.PORTAL_BASE_URL : 'https://shubhang2k5.github.io/tngl-onboarding-portal/');
-  return `${String(base).split('?')[0]}?view=portal`;
+  return `${String(base).split('?')[0]}?view=joinee`;
 }
 
 function openQrModal(optionalJoineeId) {
