@@ -52,13 +52,8 @@ function normalizeHrVerified_(value) {
 function isCandidateComplianceCleared_(record) {
   if (!record || typeof record !== 'object') return false;
   const bgv = normalizeBgvStatus_(record.BGV_Status || record.bgvStatus || record.bgv);
-  const resig = normalizeResignationStatus_(
-    record.Resignation_Status || record.resignationStatus,
-    record.relievingLetterReady,
-    record.noticeBuyoutApproved
-  );
-  const hrVal = record.HR_Verified !== undefined ? record.HR_Verified : record.hrVerified;
-  return bgv === 'Cleared' && resig === 'Approved' && normalizeHrVerified_(hrVal);
+  // TODO: future compliance gates can be added here
+  return bgv === 'Cleared';
 }
 
 const COMPLAINTS_HEADERS_ = [
@@ -715,12 +710,15 @@ function sendOnboardingCredentialsEmail_(candidate) {
   const passcode = String(candidate.passcode || '').trim();
 
   const gateRecord = rowMap || candidate;
+  const complianceCleared = isCandidateComplianceCleared_(gateRecord);
   const myJswIssued = isMyJswIssued_(gateRecord);
   const portalRevoked = String(gateRecord.Portal_Status || '').trim() === 'REVOKED';
-  if (myJswIssued || portalRevoked) {
+  if (!complianceCleared || myJswIssued || portalRevoked) {
     const blockedStatus = portalRevoked
       ? 'Blocked: portal access revoked'
-      : 'Revoked: myJSW credentials issued';
+      : myJswIssued
+        ? 'Revoked: myJSW credentials issued'
+        : 'Mail: Pending BGV';
     return {
       ok: true,
       emailSent: false,
