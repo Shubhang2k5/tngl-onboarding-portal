@@ -811,21 +811,22 @@ function sendOnboardingCredentialsEmail_(candidate) {
     }
 
     const replyTo = String(
-      PropertiesService.getScriptProperties().getProperty('HR_REPLY_TO_EMAIL') ||
       Session.getActiveUser().getEmail() ||
+      PropertiesService.getScriptProperties().getProperty('HR_REPLY_TO_EMAIL') ||
       'hr.tngl@jsw.in'
     ).trim();
 
-    const dispatchRef = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd-HHmmss');
-    const subject = `TNGL Onboarding Access — ${candidate.name} (${candidate.token}) [${dispatchRef}]`;
+    const subject = `JSW Energy Toranagallu — Onboarding Portal Access for ${candidate.name}`;
     const plainBody = [
-      `Hello ${candidate.name},`,
-      'Welcome to JSW Energy (Toranagallu) Onboarding. Your portal access credentials are ready below:',
+      `Hi ${candidate.name},`,
+      '',
+      'Your JSW Energy (Toranagallu) onboarding portal is ready. Use the details below to sign in and complete your joining steps:',
       '',
       `Candidate ID: ${candidate.token}`,
-      `Access Code: ${passcode}`,
+      `Login PIN: ${passcode}`,
       '',
-      'Security Notice: Please do not share your Candidate ID or 6-digit Access Code with anyone.'
+      'Please keep these sign-in details private. If you need any assistance, simply reply to this email.',
+      'JSW Energy · Vijayanagar (Toranagallu) Site Onboarding Team'
     ].join('\n');
 
     const htmlBody = [
@@ -833,16 +834,17 @@ function sendOnboardingCredentialsEmail_(candidate) {
       '  <tr><td align="center">',
       '    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:500px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:10px;">',
       '      <tr><td style="padding:20px 22px;font-size:13.5px;line-height:1.55;color:#1e293b;">',
-      `        <p style="margin:0 0 8px 0;">Hello <strong>${escapeHtml_(candidate.name)}</strong>,</p>`,
-      '        <p style="margin:0 0 16px 0;">Welcome to JSW Energy (Toranagallu) Onboarding. Your portal access credentials are ready below:</p>',
+      `        <p style="margin:0 0 8px 0;">Hi <strong>${escapeHtml_(candidate.name)}</strong>,</p>`,
+      '        <p style="margin:0 0 16px 0;">Your JSW Energy (Toranagallu) onboarding portal is ready. Use the details below to sign in and complete your joining steps:</p>',
       '        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:18px;font-size:13px;">',
       `          <tr><td style="color:#64748b;width:42%;padding:9px 12px;">Candidate ID</td><td style="font-weight:bold;color:#0f172a;padding:9px 12px;">${escapeHtml_(candidate.token)}</td></tr>`,
-      `          <tr><td style="color:#64748b;padding:9px 12px;border-top:1px solid #e2e8f0;">Access Code</td><td style="font-weight:bold;font-size:15px;letter-spacing:2px;color:#0055a4;padding:9px 12px;border-top:1px solid #e2e8f0;">${escapeHtml_(passcode)}</td></tr>`,
+      `          <tr><td style="color:#64748b;padding:9px 12px;border-top:1px solid #e2e8f0;">Login PIN</td><td style="font-weight:bold;font-size:15px;letter-spacing:2px;color:#0055a4;padding:9px 12px;border-top:1px solid #e2e8f0;">${escapeHtml_(passcode)}</td></tr>`,
       '        </table>',
       '        <div style="margin:0 0 18px 0;">',
       '          <a href="https://shubhang2k5.github.io/tngl-onboarding-portal/?view=joinee" style="display:inline-block;padding:10px 20px;background-color:#0055a4;color:#ffffff;font-size:13px;font-weight:bold;text-decoration:none;border-radius:8px;">Open Portal</a>',
       '        </div>',
-      '        <p style="margin:0;color:#64748b;font-size:12px;">Security Notice: Please do not share your Candidate ID or 6-digit Access Code with anyone.</p>',
+      '        <p style="margin:0 0 8px 0;color:#475569;font-size:12px;">Please keep these sign-in details private. If you need any assistance, simply reply to this email.</p>',
+      '        <p style="margin:0;color:#64748b;font-size:11.5px;">JSW Energy · Vijayanagar (Toranagallu) Site Onboarding Team</p>',
       '      </td></tr>',
       '    </table>',
       '  </td></tr>',
@@ -860,7 +862,7 @@ function sendOnboardingCredentialsEmail_(candidate) {
     }
 
     GmailApp.sendEmail(recipient, subject, plainBody, {
-      name: 'TNGL Onboarding Desk',
+      name: 'JSW Energy TNGL Onboarding',
       htmlBody: htmlBody,
       replyTo: replyTo
     });

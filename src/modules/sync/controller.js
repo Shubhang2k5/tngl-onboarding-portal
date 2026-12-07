@@ -312,6 +312,40 @@ async function loadFromGoogleSheet(silent) {
     if (window.TNGLComplaintsRepository && Array.isArray(data.complaints)) {
       const complaintsUpdated = TNGLComplaintsRepository.applyRemote(data.complaints);
       if (complaintsUpdated && activeTeamsTab === 'complaints') renderTeamsContent();
+
+      // Feed answered HR replies into the matching candidate's Notification Panel
+      let notifInjected = false;
+      const readState = (typeof readStoredObject === 'function') ? readStoredObject('tngl_notif_read_ids') : {};
+      data.complaints.forEach(c => {
+        if (!c || !c.candidateToken) return;
+        const tokUpper = String(c.candidateToken).trim().toUpperCase();
+        const jMatch = joinees.find(x => String(x.token || '').trim().toUpperCase() === tokUpper);
+        if (!jMatch) return;
+        const replies = Array.isArray(c.replies) ? c.replies : [];
+        const hrReplies = replies.filter(r => r && r.message && String(r.role || '').toLowerCase() !== 'candidate');
+        if (!hrReplies.length) return;
+        if (!Array.isArray(jMatch.notifications)) jMatch.notifications = [];
+        const readKey = '$' + tokUpper.toLowerCase();
+        const readIds = new Set(Array.isArray(readState[readKey]) ? readState[readKey].map(String) : []);
+        hrReplies.forEach(r => {
+          const notifId = `faq_reply_${c.id}_${r.at || c.lastReplyAt || 'hr'}`;
+          if (!jMatch.notifications.some(n => String(n.id) === notifId)) {
+            const qPreview = String(c.details || c.category || 'Your query').trim();
+            jMatch.notifications.unshift({
+              id: notifId,
+              title: 'HR Reply to Your Query',
+              body: `Q: ${qPreview}\nHR Reply: ${r.message}`,
+              time: r.at ? new Date(r.at).toLocaleString() : 'HR Desk',
+              unread: !readIds.has(notifId),
+              urgent: false
+            });
+            notifInjected = true;
+          }
+        });
+      });
+      if (notifInjected && typeof renderMobileApp === 'function') {
+        renderMobileApp();
+      }
     }
 
     if (data.ok && Array.isArray(data.joinees) && data.joinees.length > 0 &&

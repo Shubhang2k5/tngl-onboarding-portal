@@ -34,6 +34,9 @@ window.initializeApplication = async function () {
   async function enforceLiveSessionOrLock() {
     if (typeof TNGLAuthService === 'undefined' || typeof TNGLAuthService.verifyActiveSession !== 'function') return;
     if (!TNGLAuthService.getJoineeSession()) return;
+    if (typeof loadFromGoogleSheet === 'function' && googleSheetUrl) {
+      loadFromGoogleSheet(true).catch(() => {});
+    }
     const res = await TNGLAuthService.verifyActiveSession();
     if (res && res.active === false) {
       TNGLAuthService.clearJoineeSession();
