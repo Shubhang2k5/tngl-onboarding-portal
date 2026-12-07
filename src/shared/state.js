@@ -256,7 +256,7 @@ function restoreSavedNotificationReadStates() {
   });
 }
 
-let currentViewMode = 'split';
+let currentViewMode = 'teams';
 let activeTab = 'checklist';
 let activeTeamsTab = 'tracker';
 let teamsFilter = 'all';
