@@ -508,7 +508,32 @@
     return { active: true };
   }
 
+  function normalizeComplianceFields(joinee) {
+    if (!joinee || typeof joinee !== 'object') return joinee;
+    const ops = joinee.operations && typeof joinee.operations === 'object' ? joinee.operations : {};
+    const bgvRaw = String(joinee.BGV_Status || joinee.bgvStatus || joinee.bgv || ops.bgv || '').trim();
+    const bgvLower = bgvRaw.toLowerCase();
+    const BGV_Status = (bgvLower === 'ready' || bgvLower === 'cleared') ? 'Cleared' : bgvRaw;
+
+    const relievingReady = joinee.relievingLetterReady === true || ops.relievingLetterReady === true;
+    const buyoutApproved = joinee.noticeBuyoutApproved === true || ops.noticeBuyoutApproved === true;
+    const resigRaw = String(joinee.Resignation_Status || joinee.resignationStatus || '').trim();
+    const resigLower = resigRaw.toLowerCase();
+    const Resignation_Status = (relievingReady || buyoutApproved || resigLower === 'approved' || resigLower === 'ready')
+      ? 'Approved'
+      : resigRaw;
+
+    const hrRaw = joinee.HR_Verified !== undefined ? joinee.HR_Verified : joinee.hrVerified;
+    const HR_Verified = hrRaw === true || String(hrRaw || '').trim().toLowerCase() === 'true' || String(hrRaw || '').trim().toLowerCase() === 'yes';
+
+    joinee.BGV_Status = BGV_Status;
+    joinee.Resignation_Status = Resignation_Status;
+    joinee.HR_Verified = HR_Verified;
+    return joinee;
+  }
+
   global.TNGLAuthService = Object.freeze({
+    normalizeComplianceFields,
     JOINEE_SESSION_KEY,
     HR_SESSION_KEY,
     isLocalPreviewMode,

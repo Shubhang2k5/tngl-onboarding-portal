@@ -24,13 +24,41 @@ function isMyJswIssued_(record) {
   return issuedOk || !!String(record.myJSW_ID || '').trim() || !!String(record.myJSW_Email || '').trim();
 }
 
+function normalizeBgvStatus_(value) {
+  const clean = String(value || '').trim();
+  const lower = clean.toLowerCase();
+  if (lower === 'ready' || lower === 'cleared') return 'Cleared';
+  return clean;
+}
+
+function normalizeResignationStatus_(value, relievingReady, buyoutApproved) {
+  if (relievingReady === true || buyoutApproved === true ||
+      String(relievingReady || '').trim().toLowerCase() === 'true' ||
+      String(buyoutApproved || '').trim().toLowerCase() === 'true') {
+    return 'Approved';
+  }
+  const clean = String(value || '').trim();
+  const lower = clean.toLowerCase();
+  if (lower === 'approved' || lower === 'ready') return 'Approved';
+  return clean;
+}
+
+function normalizeHrVerified_(value) {
+  if (value === true) return true;
+  const lower = String(value || '').trim().toLowerCase();
+  return lower === 'true' || lower === 'yes' || lower === '1';
+}
+
 function isCandidateComplianceCleared_(record) {
   if (!record || typeof record !== 'object') return false;
-  const bgv = String(record.BGV_Status || record.bgvStatus || '').trim();
-  const resig = String(record.Resignation_Status || record.resignationStatus || '').trim();
+  const bgv = normalizeBgvStatus_(record.BGV_Status || record.bgvStatus || record.bgv);
+  const resig = normalizeResignationStatus_(
+    record.Resignation_Status || record.resignationStatus,
+    record.relievingLetterReady,
+    record.noticeBuyoutApproved
+  );
   const hrVal = record.HR_Verified !== undefined ? record.HR_Verified : record.hrVerified;
-  const hrOk = hrVal === true || String(hrVal || '').trim().toLowerCase() === 'true' || String(hrVal || '').trim().toLowerCase() === 'yes';
-  return bgv === 'Cleared' && resig === 'Approved' && hrOk;
+  return bgv === 'Cleared' && resig === 'Approved' && normalizeHrVerified_(hrVal);
 }
 
 const COMPLAINTS_HEADERS_ = [
@@ -367,9 +395,13 @@ function upsertRosterRecord_(joinee, markCreated) {
     NotificationsJSON: JSON.stringify(Array.isArray(joinee.notifications) ? joinee.notifications : safeParse_(existingMap.NotificationsJSON, [])),
     Department: String(joinee.department || existingMap.Department || ''),
     OperationsJSON: JSON.stringify(joinee.operations !== undefined ? joinee.operations : safeParse_(existingMap.OperationsJSON, {})),
-    BGV_Status: String(joinee.BGV_Status || joinee.bgvStatus || existingMap.BGV_Status || ''),
-    Resignation_Status: String(joinee.Resignation_Status || joinee.resignationStatus || existingMap.Resignation_Status || ''),
-    HR_Verified: joinee.HR_Verified !== undefined ? joinee.HR_Verified : (joinee.hrVerified !== undefined ? joinee.hrVerified : (existingMap.HR_Verified || false)),
+    BGV_Status: normalizeBgvStatus_(joinee.BGV_Status || joinee.bgvStatus || joinee.bgv || existingMap.BGV_Status || ''),
+    Resignation_Status: normalizeResignationStatus_(
+      joinee.Resignation_Status || joinee.resignationStatus || existingMap.Resignation_Status || '',
+      joinee.relievingLetterReady,
+      joinee.noticeBuyoutApproved
+    ),
+    HR_Verified: normalizeHrVerified_(joinee.HR_Verified !== undefined ? joinee.HR_Verified : (joinee.hrVerified !== undefined ? joinee.hrVerified : (existingMap.HR_Verified || false))),
     myJSW_Issued: myJsw,
     Portal_Status: nextPortalStatus,
     Candidate_ID: joinee.token,
