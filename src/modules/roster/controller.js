@@ -349,16 +349,26 @@ function addNewJoineeFromTeams(e) {
   if (syncPromise && typeof syncPromise.then === 'function') {
     syncPromise.then(res => {
       const data = res && res.data ? res.data : null;
-      if (res && res.status === 'confirmed' && data && data.ok === true && data.emailSent === true) {
+      if (res && res.status === 'confirmed' && data && data.ok === true) {
         newJ.syncStatus = 'synced';
-        newJ.emailStatus = data.emailStatus || 'Sent';
-        newJ.lastEmailSentAt = data.lastEmailSentAt || newJ.lastEmailSentAt;
-        if (typeof TNGLAuthService !== 'undefined') {
-          TNGLAuthService.setStoredCredentialMeta(token, { emailStatus: newJ.emailStatus, lastEmailSentAt: newJ.lastEmailSentAt });
+        if (data.emailSent === true) {
+          newJ.emailStatus = data.emailStatus || 'Sent';
+          newJ.lastEmailSentAt = data.lastEmailSentAt || newJ.lastEmailSentAt;
+          if (typeof TNGLAuthService !== 'undefined') {
+            TNGLAuthService.setStoredCredentialMeta(token, { emailStatus: newJ.emailStatus, lastEmailSentAt: newJ.lastEmailSentAt });
+          }
+          persistRosterLocally();
+          renderRosterRows();
+          showToast(`Credentials emailed to ${email}`, { target: 'hr' });
+        } else {
+          newJ.emailStatus = data.emailStatus || 'Pending BGV';
+          if (typeof TNGLAuthService !== 'undefined') {
+            TNGLAuthService.setStoredCredentialMeta(token, { emailStatus: newJ.emailStatus });
+          }
+          persistRosterLocally();
+          renderRosterRows();
+          showToast(`Candidate synced · ${newJ.emailStatus}`, { target: 'hr' });
         }
-        persistRosterLocally();
-        renderRosterRows();
-        showToast(`Credentials emailed to ${email}`, { target: 'hr' });
       } else {
         const errMsg = data?.error || data?.emailStatus || res?.detail || (!diag.isConfigured ? 'APPS_SCRIPT_URL not configured' : 'Unable to reach Apps Script');
         console.warn('[TNGL Add Candidate] Welcome email / sync failed:', { res, diag, token, passcode });

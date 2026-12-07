@@ -279,7 +279,7 @@
         shuttlePickupOptIn: document.getElementById('intakeShuttleOptIn').checked
       });
       const isBgvReady = ['ready', 'cleared'].includes(String(bgvVal || '').trim().toLowerCase());
-      joinee.bgvStatus = bgvVal;
+      joinee.bgvStatus = isBgvReady ? 'Cleared' : bgvVal;
       joinee.BGV_Status = isBgvReady ? 'Cleared' : bgvVal;
       joinee.backgroundVerification = bgvVal;
       if (joinee.intake && typeof joinee.intake === 'object') {
@@ -297,10 +297,17 @@
         } else if (syncResult.data && (syncResult.data.reason || syncResult.data.emailStatus)) {
           joinee.emailStatus = syncResult.data.reason || syncResult.data.emailStatus;
         }
+        if (typeof global.TNGLAuthService !== 'undefined' && typeof global.TNGLAuthService.setStoredCredentialMeta === 'function') {
+          global.TNGLAuthService.setStoredCredentialMeta(joinee.token, {
+            emailStatus: joinee.emailStatus,
+            lastEmailSentAt: joinee.lastEmailSentAt
+          });
+        }
       } else if (syncResult && syncResult.data && syncResult.data.error) {
         joinee.syncStatus = 'unsynced';
         joinee.emailStatus = `Sync failed: ${syncResult.data.error}`;
       }
+      if (typeof global.persistRosterLocally === 'function') global.persistRosterLocally();
       if (typeof global.persistRoster === 'function') global.persistRoster();
       global.renderAll();
       if (syncResult && syncResult.data && syncResult.data.emailSent === true) {
