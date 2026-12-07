@@ -466,13 +466,17 @@
     let sentAt = now;
     if (diag.isConfigured) {
       try {
+        normalizeComplianceFields(joinee);
         const fallbackUrl = getPortalUrl(joinee.token) ||
           (typeof global.getPersonalQrUrl === 'function' ? global.getPersonalQrUrl(joinee) : '');
         syncResult = await postAppsScript({
           action: 'resetCandidatePasscode',
           token: joinee.token,
           passcode: newPasscode,
-          portalUrl: portalUrl || fallbackUrl
+          portalUrl: portalUrl || fallbackUrl,
+          bgvStatus: joinee.bgvStatus || (joinee.operations && joinee.operations.bgvStatus) || '',
+          BGV_Status: joinee.BGV_Status || '',
+          backgroundVerification: joinee.backgroundVerification || ''
         });
         if (syncResult.status === 'confirmed' && syncResult.data) {
           emailSent = syncResult.data.ok === true && syncResult.data.emailSent === true;

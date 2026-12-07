@@ -680,25 +680,39 @@ function handleResetPasscodeAction_(payload) {
   const rows = sheet.getDataRange().getValues();
   const headers = rows[0].map(function(h) { return String(h || '').trim(); });
   const colPass = headers.indexOf('Passcode') + 1;
+  const colAccessCode = headers.indexOf('Access_Code') + 1;
   const colStatus = headers.indexOf('PasscodeStatus') + 1;
   const colFails = headers.indexOf('FailedAttempts') + 1;
+  const colBgv = headers.indexOf('BGV_Status') + 1;
+  const colPortal = headers.indexOf('Portal_Status') + 1;
+  const colSentAt = headers.indexOf('Email_Sent_At') + 1;
 
   for (let i = 1; i < rows.length; i++) {
     const map = rowToMap_(headers, rows[i]);
-    if (String(map.Token || '').trim() !== token) continue;
+    if (String(map.Token || '').trim().toUpperCase() !== token.toUpperCase()) continue;
     const rowIndex = i + 1;
     const newPasscode = String(payload.passcode || generateSixDigitPasscode_()).trim();
+    const incomingBgv = extractRawBgv_(payload);
+    const resolvedBgv = normalizeBgvStatus_(incomingBgv || map.BGV_Status || '');
     if (colPass > 0) sheet.getRange(rowIndex, colPass).setValue(newPasscode);
+    if (colAccessCode > 0) sheet.getRange(rowIndex, colAccessCode).setValue(newPasscode);
     if (colStatus > 0) sheet.getRange(rowIndex, colStatus).setValue('Active');
     if (colFails > 0) sheet.getRange(rowIndex, colFails).setValue(0);
+    if (colBgv > 0 && resolvedBgv) sheet.getRange(rowIndex, colBgv).setValue(resolvedBgv);
+    if (colPortal > 0 && String(map.Portal_Status || '').trim() !== 'REVOKED' && !isMyJswIssued_(map)) {
+      sheet.getRange(rowIndex, colPortal).setValue('ACTIVE');
+    }
+    if (colSentAt > 0) sheet.getRange(rowIndex, colSentAt).setValue('');
+    SpreadsheetApp.flush();
 
     const candidate = {
-      token: token,
+      token: String(map.Token || token).trim(),
       name: String(map.Name || ''),
       email: String(map.Email || ''),
       role: String(map.Role) === 'intern' ? 'intern' : 'new_joinee',
       doj: formatDojCell_(map.DOJ),
-      passcode: newPasscode
+      passcode: newPasscode,
+      BGV_Status: resolvedBgv
     };
     const emailRes = sendOnboardingCredentialsEmail_(candidate);
     return {
