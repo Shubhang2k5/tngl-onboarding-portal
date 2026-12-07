@@ -242,7 +242,7 @@ function requireHrAuth_(passcode) {
   const propRaw = PropertiesService.getScriptProperties().getProperty(HR_PASSCODE_PROP_KEY_);
   const configured = propRaw !== null && propRaw !== undefined ? String(propRaw).trim() : '';
   if (!configured) {
-    throw new Error('HR authentication is not configured. Set TNGL_HR_PASSCODE in Apps Script Script Properties.');
+    throw new Error('HR passcode not configured in Apps Script Script Properties (TNGL_HR_PASSCODE).');
   }
   const clean = String(passcode || '').trim();
   if (!clean) {
@@ -251,6 +251,19 @@ function requireHrAuth_(passcode) {
   if (clean !== configured) {
     throw new Error('Invalid HR passcode. Access denied.');
   }
+}
+
+/**
+ * Manual one-time setup helper to run from the Apps Script editor.
+ * Sets Script Property TNGL_HR_PASSCODE without hardcoding secrets in Git.
+ */
+function setHrPasscode(newPasscode) {
+  const clean = String(newPasscode || '').trim();
+  if (!clean) {
+    throw new Error('Passcode cannot be empty. Pass a non-empty string to setHrPasscode("your-passcode").');
+  }
+  PropertiesService.getScriptProperties().setProperty('TNGL_HR_PASSCODE', clean);
+  return 'TNGL_HR_PASSCODE updated in Script Properties.';
 }
 
 function readRosterRows_(includePasscode) {
