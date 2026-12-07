@@ -298,9 +298,29 @@
       }
       event.target.reset();
       closeOverlay('preOnboardingOverlay');
-      const syncResult = await global.syncJoineeToSheet(joinee, isBgvReady);
+      if (typeof global.beginSheetMutation === 'function') global.beginSheetMutation();
+      let syncResult;
+      try {
+        const diag = typeof global.TNGLAuthService !== 'undefined' && typeof global.TNGLAuthService.getAppsScriptDiagnostics === 'function'
+          ? global.TNGLAuthService.getAppsScriptDiagnostics()
+          : { isConfigured: false };
+        if (diag.isConfigured && typeof global.TNGLAuthService.postAppsScript === 'function') {
+          const portalUrl = typeof global.getPersonalQrUrl === 'function' ? global.getPersonalQrUrl(joinee) : '';
+          syncResult = await global.TNGLAuthService.postAppsScript({
+            action: 'upsert',
+            joinee,
+            sendWelcomeEmail: isBgvReady,
+            portalUrl
+          });
+        } else {
+          syncResult = await global.syncJoineeToSheet(joinee, isBgvReady);
+        }
+      } finally {
+        if (typeof global.endSheetMutation === 'function') global.endSheetMutation();
+      }
       if (syncResult && syncResult.status === 'confirmed') {
         joinee.syncStatus = 'synced';
+        joinee.updatedAt = new Date().toISOString();
         if (syncResult.data && syncResult.data.emailSent === true) {
           joinee.emailStatus = 'Sent';
           joinee.lastEmailSentAt = syncResult.data.lastEmailSentAt || new Date().toISOString();
@@ -320,6 +340,7 @@
       if (typeof global.persistRosterLocally === 'function') global.persistRosterLocally();
       if (typeof global.persistRoster === 'function') global.persistRoster();
       global.renderAll();
+      if (typeof global.renderManageRosterList === 'function') global.renderManageRosterList();
       if (syncResult && syncResult.data && syncResult.data.emailSent === true) {
         global.showToast('Verification saved · Sheet synced · Access email sent!');
       } else if (syncResult && syncResult.data && syncResult.data.error) {

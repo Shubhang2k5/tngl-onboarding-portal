@@ -220,7 +220,7 @@ async function loadFromGoogleSheet(silent) {
   let explicitFailure = false;
   const activeEl = document.activeElement;
   const isEditingInput = activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
-  const hasOpenOverlay = !!document.querySelector('.overlay.open');
+  const hasOpenOverlay = !!document.querySelector('.overlay.open, .overlay.active, .modal.active');
   if (silent && (activeSheetPostCount > 0 || Date.now() < localEditLockUntil || isEditingInput || hasOpenOverlay)) return;
 
   isSyncingFromSheet = true;
@@ -355,10 +355,18 @@ async function loadFromGoogleSheet(silent) {
         t: x.token, d: x.docs, s: x.steps, r: x.role, n: x.name, e: x.empId, doj: x.doj, email: x.email, dept: x.department, ops: x.operations || {}, nt: x.notifications || []
       })));
 
-      const unsyncedLocal = joinees.filter(localItem =>
-        localItem && localItem.syncStatus === 'unsynced' &&
-        !data.joinees.some(remoteRow => String(remoteRow.token || '').toLowerCase() === String(localItem.token || '').toLowerCase())
-      );
+      const nowMs = Date.now();
+      const unsyncedLocal = joinees.filter(localItem => {
+        if (!localItem || !localItem.token) return false;
+        const inRemote = data.joinees.some(remoteRow => String(remoteRow.token || '').toLowerCase() === String(localItem.token || '').toLowerCase());
+        if (inRemote) return false;
+        if (localItem.syncStatus === 'unsynced') return true;
+        const idMatch = String(localItem.id || '').match(/^j_(\d{13})$/);
+        const createdMs = localItem.createdAt ? Date.parse(localItem.createdAt) : (idMatch ? Number(idMatch[1]) : 0);
+        const updatedMs = localItem.updatedAt ? Date.parse(localItem.updatedAt) : 0;
+        const newestMs = Math.max(createdMs || 0, updatedMs || 0);
+        return newestMs > 0 && (nowMs - newestMs) < 60000;
+      });
 
       joinees = data.joinees.map((row, idx) => {
         const existing = joinees.find(x => x.token.toLowerCase() === row.token.toLowerCase());
@@ -399,6 +407,12 @@ async function loadFromGoogleSheet(silent) {
           docs: row.docs || (existing ? existing.docs : {}),
           steps: row.steps || (existing ? existing.steps : {}),
           notifications: mergedNotifs,
+          emailStatus: row.emailStatus || (existing ? existing.emailStatus : undefined),
+          lastEmailSentAt: row.lastEmailSentAt || (existing ? existing.lastEmailSentAt : undefined),
+          bgvVerified: row.bgvVerified !== undefined ? row.bgvVerified : (existing ? existing.bgvVerified : undefined),
+          bgvStatus: row.bgvStatus || (existing ? existing.bgvStatus : undefined),
+          BGV_Status: row.BGV_Status || (existing ? existing.BGV_Status : undefined),
+          backgroundVerification: row.backgroundVerification || (existing ? existing.backgroundVerification : undefined),
           syncStatus: 'synced'
         };
       });
