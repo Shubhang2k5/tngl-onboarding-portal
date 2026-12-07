@@ -119,25 +119,43 @@
   }
 
   function getHrSession() {
-    if (!global.TNGLStorage) return null;
-    const session = global.TNGLStorage.readObject(HR_SESSION_KEY);
-    return session && session.authenticated ? session : null;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const verified = sessionStorage.getItem('tngl_hr_verified') === 'true';
+        const passcode = sessionStorage.getItem('tngl_hr_passcode');
+        if (verified && passcode) {
+          return { authenticated: true, scope: 'tngl_standalone_hr', hrPasscode: passcode };
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
-  function setHrSession() {
+  function setHrSession(passcode) {
     const payload = {
       authenticated: true,
       authenticatedAt: new Date().toISOString(),
       scope: 'tngl_standalone_hr'
     };
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('tngl_hr_verified', 'true');
+        if (passcode) sessionStorage.setItem('tngl_hr_passcode', String(passcode).trim());
+      }
+    } catch (_) {}
     if (global.TNGLStorage) {
       global.TNGLStorage.removeItem(HR_LOCKED_KEY);
-      global.TNGLStorage.setJson(HR_SESSION_KEY, payload);
     }
     return payload;
   }
 
   function clearHrSession() {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem('tngl_hr_verified');
+        sessionStorage.removeItem('tngl_hr_passcode');
+      }
+    } catch (_) {}
     if (global.TNGLStorage) {
       global.TNGLStorage.removeItem(HR_SESSION_KEY);
       global.TNGLStorage.setItem(HR_LOCKED_KEY, 'true');
@@ -190,7 +208,7 @@
       hrPasscode: clean
     }, { timeoutMs: 8000 });
     if (remote.status === 'confirmed' && remote.data && remote.data.ok === true) {
-      return setHrSession();
+      return setHrSession(clean);
     }
     throw new Error((remote.data && remote.data.error) || remote.detail || 'Incorrect HR & Ops passcode.');
   }
@@ -346,6 +364,13 @@
     const timeoutMs = options && Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 0;
     const controller = timeoutMs && typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    const enrichedPayload = (payload && typeof payload === 'object') ? Object.assign({}, payload) : payload;
+    try {
+      if (enrichedPayload && typeof enrichedPayload === 'object' && !enrichedPayload.hrPasscode && typeof sessionStorage !== 'undefined') {
+        const storedHrPasscode = sessionStorage.getItem('tngl_hr_passcode');
+        if (storedHrPasscode) enrichedPayload.hrPasscode = storedHrPasscode;
+      }
+    } catch (_) {}
     console.log('[TNGL Sync] POST ->', cacheBustedUrl);
     try {
       const fetchOpts = {
@@ -353,7 +378,7 @@
         redirect: 'follow',
         cache: 'no-store',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(enrichedPayload)
       };
       if (controller) fetchOpts.signal = controller.signal;
       const res = await fetch(cacheBustedUrl, fetchOpts);
