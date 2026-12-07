@@ -429,7 +429,7 @@ function handleAddCandidateAction_(payload) {
     failedAttempts: 0
   });
   const saved = upsertRosterRecord_(candidate, true);
-  if (saved.record.Portal_Status !== 'ACTIVE' || saved.record.Email_Sent_At) {
+  if (saved.record.Portal_Status === 'REVOKED' || saved.record.Portal_Status === 'HANDED_OVER') {
     return {
       ok: true,
       candidate: {
@@ -441,9 +441,7 @@ function handleAddCandidateAction_(payload) {
       emailSent: false,
       emailStatus: saved.record.Portal_Status === 'HANDED_OVER'
         ? 'Revoked: myJSW credentials issued'
-        : saved.record.Email_Sent_At
-          ? 'Skipped: credentials already sent'
-          : 'Blocked: awaiting BGV_Status=Cleared, Resignation_Status=Approved, HR_Verified=true'
+        : 'Blocked: portal access revoked'
     };
   }
   const emailRes = sendOnboardingCredentialsEmail_(Object.assign({}, candidate, {
@@ -475,15 +473,14 @@ function handleUpsertAction_(payload) {
   }
   const saved = upsertRosterRecord_(joinee, false);
   if (payload.sendWelcomeEmail === true) {
-    if (saved.record.Portal_Status !== 'ACTIVE' || saved.record.Email_Sent_At) {
+    if (saved.record.Portal_Status === 'REVOKED' || saved.record.Portal_Status === 'HANDED_OVER') {
       return {
         ok: true,
         emailSent: false,
         emailStatus: saved.record.Portal_Status === 'HANDED_OVER'
           ? 'Revoked: myJSW credentials issued'
-          : saved.record.Email_Sent_At
-            ? 'Skipped: credentials already sent'
-            : 'Blocked: awaiting BGV_Status=Cleared, Resignation_Status=Approved, HR_Verified=true'
+          : 'Blocked: portal access revoked',
+        synced: true
       };
     }
     const emailRes = sendOnboardingCredentialsEmail_(Object.assign({}, joinee, {
@@ -718,18 +715,12 @@ function sendOnboardingCredentialsEmail_(candidate) {
   const passcode = String(candidate.passcode || '').trim();
 
   const gateRecord = rowMap || candidate;
-  const complianceCleared = isCandidateComplianceCleared_(gateRecord);
   const myJswIssued = isMyJswIssued_(gateRecord);
-  const emailAlreadySent = !!String(gateRecord.Email_Sent_At || '').trim();
   const portalRevoked = String(gateRecord.Portal_Status || '').trim() === 'REVOKED';
-  if (!complianceCleared || myJswIssued || emailAlreadySent || portalRevoked) {
+  if (myJswIssued || portalRevoked) {
     const blockedStatus = portalRevoked
       ? 'Blocked: portal access revoked'
-      : myJswIssued
-        ? 'Revoked: myJSW credentials issued'
-        : emailAlreadySent
-          ? 'Skipped: credentials already sent'
-          : 'Blocked: awaiting BGV_Status=Cleared, Resignation_Status=Approved, HR_Verified=true';
+      : 'Revoked: myJSW credentials issued';
     return {
       ok: true,
       emailSent: false,
@@ -761,12 +752,13 @@ function sendOnboardingCredentialsEmail_(candidate) {
     const dispatchRef = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd-HHmmss');
     const subject = `TNGL Onboarding Access — ${candidate.name} (${candidate.token}) [${dispatchRef}]`;
     const plainBody = [
-      `Hello ${candidate.name}, Welcome to TNGL Onboarding.`,
+      `Hello ${candidate.name},`,
+      'Welcome to JSW Energy (Toranagallu) Onboarding. Your portal access credentials are ready below:',
       '',
       `Candidate ID: ${candidate.token}`,
       `Access Code: ${passcode}`,
       '',
-      'Please do not share your Candidate ID or Access Code with anyone.'
+      'Security Notice: Please do not share your Candidate ID or 6-digit Access Code with anyone.'
     ].join('\n');
 
     const htmlBody = [
@@ -774,7 +766,8 @@ function sendOnboardingCredentialsEmail_(candidate) {
       '  <tr><td align="center">',
       '    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:500px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:10px;">',
       '      <tr><td style="padding:20px 22px;font-size:13.5px;line-height:1.55;color:#1e293b;">',
-      `        <p style="margin:0 0 16px 0;">Hello <strong>${escapeHtml_(candidate.name)}</strong>, Welcome to TNGL Onboarding.</p>`,
+      `        <p style="margin:0 0 8px 0;">Hello <strong>${escapeHtml_(candidate.name)}</strong>,</p>`,
+      '        <p style="margin:0 0 16px 0;">Welcome to JSW Energy (Toranagallu) Onboarding. Your portal access credentials are ready below:</p>',
       '        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:18px;font-size:13px;">',
       `          <tr><td style="color:#64748b;width:42%;padding:9px 12px;">Candidate ID</td><td style="font-weight:bold;color:#0f172a;padding:9px 12px;">${escapeHtml_(candidate.token)}</td></tr>`,
       `          <tr><td style="color:#64748b;padding:9px 12px;border-top:1px solid #e2e8f0;">Access Code</td><td style="font-weight:bold;font-size:15px;letter-spacing:2px;color:#0055a4;padding:9px 12px;border-top:1px solid #e2e8f0;">${escapeHtml_(passcode)}</td></tr>`,
@@ -782,7 +775,7 @@ function sendOnboardingCredentialsEmail_(candidate) {
       '        <div style="margin:0 0 18px 0;">',
       '          <a href="https://shubhang2k5.github.io/tngl-onboarding-portal/?view=joinee" style="display:inline-block;padding:10px 20px;background-color:#0055a4;color:#ffffff;font-size:13px;font-weight:bold;text-decoration:none;border-radius:8px;">Open Portal</a>',
       '        </div>',
-      '        <p style="margin:0;color:#64748b;font-size:12px;">Please do not share your Candidate ID or Access Code with anyone.</p>',
+      '        <p style="margin:0;color:#64748b;font-size:12px;">Security Notice: Please do not share your Candidate ID or 6-digit Access Code with anyone.</p>',
       '      </td></tr>',
       '    </table>',
       '  </td></tr>',
