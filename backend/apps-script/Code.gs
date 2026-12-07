@@ -525,6 +525,8 @@ function handleUpsertAction_(payload) {
       synced: true,
       emailSent: emailRes.emailSent,
       emailStatus: emailRes.emailStatus,
+      reason: emailRes.reason || '',
+      receivedBgv: emailRes.receivedBgv !== undefined ? emailRes.receivedBgv : extractRawBgv_(joinee),
       lastEmailSentAt: emailRes.lastEmailSentAt
     };
   }
@@ -750,6 +752,7 @@ function sendOnboardingCredentialsEmail_(candidate) {
   const passcode = String(candidate.passcode || '').trim();
 
   const gateRecord = rowMap || candidate;
+  const receivedBgv = extractRawBgv_(gateRecord);
   const complianceCleared = isCandidateComplianceCleared_(gateRecord);
   const myJswIssued = isMyJswIssued_(gateRecord);
   const portalRevoked = String(gateRecord.Portal_Status || '').trim() === 'REVOKED';
@@ -759,10 +762,17 @@ function sendOnboardingCredentialsEmail_(candidate) {
       : myJswIssued
         ? 'Revoked: myJSW credentials issued'
         : 'Mail: Pending BGV';
+    const reason = portalRevoked
+      ? 'Portal_Status is REVOKED'
+      : myJswIssued
+        ? 'myJSW_Issued is true'
+        : 'bgvStatus received: "' + receivedBgv + '"';
     return {
       ok: true,
       emailSent: false,
       emailStatus: blockedStatus,
+      reason: reason,
+      receivedBgv: receivedBgv,
       lastEmailSentAt: String(gateRecord.Email_Sent_At || '')
     };
   }

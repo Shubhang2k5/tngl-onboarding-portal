@@ -551,7 +551,9 @@
     const hrRaw = joinee.HR_Verified !== undefined ? joinee.HR_Verified : joinee.hrVerified;
     const HR_Verified = hrRaw === true || String(hrRaw || '').trim().toLowerCase() === 'true' || String(hrRaw || '').trim().toLowerCase() === 'yes';
 
+    joinee.bgvStatus = BGV_Status || bgvRaw;
     joinee.BGV_Status = BGV_Status;
+    joinee.backgroundVerification = bgvRaw || BGV_Status;
     joinee.Resignation_Status = Resignation_Status;
     joinee.HR_Verified = HR_Verified;
     return joinee;

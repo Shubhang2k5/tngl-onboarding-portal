@@ -294,8 +294,8 @@
         if (syncResult.data && syncResult.data.emailSent === true) {
           joinee.emailStatus = 'Sent';
           joinee.lastEmailSentAt = syncResult.data.lastEmailSentAt || new Date().toISOString();
-        } else if (syncResult.data && syncResult.data.emailStatus) {
-          joinee.emailStatus = syncResult.data.emailStatus;
+        } else if (syncResult.data && (syncResult.data.reason || syncResult.data.emailStatus)) {
+          joinee.emailStatus = syncResult.data.reason || syncResult.data.emailStatus;
         }
       } else if (syncResult && syncResult.data && syncResult.data.error) {
         joinee.syncStatus = 'unsynced';
@@ -307,8 +307,11 @@
         global.showToast('Verification saved · Sheet synced · Access email sent!');
       } else if (syncResult && syncResult.data && syncResult.data.error) {
         global.showToast(`Sync failed: ${syncResult.data.error}`);
-      } else if (syncResult && syncResult.data && syncResult.data.emailStatus) {
-        global.showToast(`Verification saved · Sheet ${syncResult.status} · ${syncResult.data.emailStatus}`);
+      } else if (syncResult && syncResult.data && (syncResult.data.reason || syncResult.data.emailStatus)) {
+        const msg = syncResult.data.reason
+          ? `${syncResult.data.emailStatus || 'Pending'} (${syncResult.data.reason})`
+          : syncResult.data.emailStatus;
+        global.showToast(`Verification saved · Sheet ${syncResult.status} · ${msg}`);
       } else if (syncResult && syncResult.detail) {
         global.showToast(`Verification saved · ${syncResult.detail}`);
       } else {
