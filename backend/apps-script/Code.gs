@@ -816,7 +816,7 @@ function sendOnboardingCredentialsEmail_(candidate) {
       'hr.tngl@jsw.in'
     ).trim();
 
-    const subject = `JSW Energy Toranagallu — Onboarding Portal Access for ${candidate.name}`;
+    const subject = `Your JSW Energy Toranagallu Onboarding Access — ${candidate.name}`;
     const plainBody = [
       `Hi ${candidate.name},`,
       '',

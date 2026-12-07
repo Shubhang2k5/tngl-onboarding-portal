@@ -58,7 +58,7 @@ window.initializeApplication = async function () {
 
   setInterval(() => {
     if (!document.hidden) enforceLiveSessionOrLock();
-  }, 18000);
+  }, 15000);
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) enforceLiveSessionOrLock();

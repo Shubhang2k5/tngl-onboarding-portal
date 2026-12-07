@@ -54,12 +54,12 @@ function openNotifModal(forceOpen) {
     body.innerHTML = `
       <div class="notif-scroll-list">
         ${list.map(n => `
-          <div class="notif-card ${n.unread ? 'unread' : ''}">
+          <div class="notif-card ${n.unread ? 'unread' : ''}" onclick="markSingleNotifRead('${escapeHtml(String(n.id))}')" style="cursor:pointer;">
             <div class="notif-card-head">
               <strong style="font-size:12px;color:#0F172A;">${escapeHtml(n.title)}</strong>
               <span class="badge ${n.urgent ? 'badge-crimson' : 'badge-blue'}">${n.unread ? 'New' : 'Read'}</span>
             </div>
-            <div style="font-size:11.5px;color:#475569;line-height:1.45;">${escapeHtml(n.body)}</div>
+            <div style="font-size:11.5px;color:#475569;line-height:1.45;white-space:pre-line;">${escapeHtml(n.body)}</div>
             <div style="font-size:10px;color:#94A3B8;margin-top:5px;">${escapeHtml(n.time)}</div>
           </div>
         `).join('')}
@@ -70,6 +70,17 @@ function openNotifModal(forceOpen) {
     `;
   }
   openOverlay('notifOverlay');
+}
+
+function markSingleNotifRead(notifId) {
+  const j = getActiveJoinee();
+  if (!j || !Array.isArray(j.notifications)) return;
+  const item = j.notifications.find(n => String(n.id) === String(notifId));
+  if (!item || !item.unread) return;
+  item.unread = false;
+  persistNotificationReadState(j);
+  renderMobileApp();
+  openNotifModal(true);
 }
 
 function markAllNotifsRead() {
