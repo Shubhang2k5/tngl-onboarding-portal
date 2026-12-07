@@ -49,12 +49,32 @@ function normalizeHrVerified_(value) {
   return lower === 'true' || lower === 'yes' || lower === '1';
 }
 
+function extractRawBgv_(record) {
+  if (!record || typeof record !== 'object') return '';
+  const ops = record.operations && typeof record.operations === 'object' ? record.operations : {};
+  const intake = record.intake && typeof record.intake === 'object' ? record.intake : {};
+  const pre = record.preOnboarding && typeof record.preOnboarding === 'object' ? record.preOnboarding : {};
+  return String(
+    record.BGV_Status ||
+    record.bgvStatus ||
+    record.backgroundVerification ||
+    record.bgv ||
+    ops.bgvStatus ||
+    ops.backgroundVerification ||
+    ops.bgv ||
+    intake.backgroundVerification ||
+    intake.bgvStatus ||
+    pre.backgroundVerification ||
+    pre.bgvStatus ||
+    ''
+  ).trim();
+}
+
 function isCandidateComplianceCleared_(record) {
   if (!record || typeof record !== 'object') return false;
-  const ops = record.operations && typeof record.operations === 'object' ? record.operations : {};
-  const bgv = normalizeBgvStatus_(record.BGV_Status || record.bgvStatus || record.bgv || ops.bgvStatus || ops.bgv);
+  const rawBgv = extractRawBgv_(record).toLowerCase();
   // TODO: add additional pre-onboarding gates later
-  return bgv === 'Cleared';
+  return rawBgv === 'ready' || rawBgv === 'cleared' || rawBgv === 'true' || rawBgv === 'yes';
 }
 
 const COMPLAINTS_HEADERS_ = [
@@ -341,11 +361,20 @@ function upsertRosterRecord_(joinee, markCreated) {
   const headers = ensured.headers;
   const rows = sheet.getDataRange().getValues();
   const tokenIdx = headers.indexOf('Token');
+  const candidateIdIdx = headers.indexOf('Candidate_ID');
+  const emailIdx = headers.indexOf('Email');
+  const incomingToken = String(joinee.token || joinee.candidateId || joinee.Candidate_ID || '').trim().toUpperCase();
+  const incomingEmail = String(joinee.email || '').trim().toLowerCase();
 
   let targetRow = -1;
   let existingMap = {};
   for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][tokenIdx] || '').trim() === String(joinee.token || '').trim()) {
+    const rowToken = tokenIdx >= 0 ? String(rows[i][tokenIdx] || '').trim().toUpperCase() : '';
+    const rowCandidateId = candidateIdIdx >= 0 ? String(rows[i][candidateIdIdx] || '').trim().toUpperCase() : '';
+    const rowEmail = emailIdx >= 0 ? String(rows[i][emailIdx] || '').trim().toLowerCase() : '';
+    const tokenMatch = incomingToken && (rowToken === incomingToken || rowCandidateId === incomingToken);
+    const emailMatch = !tokenMatch && !incomingToken && incomingEmail && rowEmail === incomingEmail;
+    if (tokenMatch || emailMatch) {
       targetRow = i + 1;
       existingMap = rowToMap_(headers, rows[i]);
       break;
@@ -391,11 +420,7 @@ function upsertRosterRecord_(joinee, markCreated) {
     NotificationsJSON: JSON.stringify(Array.isArray(joinee.notifications) ? joinee.notifications : safeParse_(existingMap.NotificationsJSON, [])),
     Department: String(joinee.department || existingMap.Department || ''),
     OperationsJSON: JSON.stringify(joinee.operations !== undefined ? joinee.operations : safeParse_(existingMap.OperationsJSON, {})),
-    BGV_Status: normalizeBgvStatus_(
-      joinee.BGV_Status || joinee.bgvStatus || joinee.bgv ||
-      (joinee.operations && joinee.operations.bgvStatus) ||
-      existingMap.BGV_Status || ''
-    ),
+    BGV_Status: normalizeBgvStatus_(extractRawBgv_(joinee) || existingMap.BGV_Status || ''),
     Resignation_Status: normalizeResignationStatus_(
       joinee.Resignation_Status || joinee.resignationStatus || existingMap.Resignation_Status || '',
       joinee.relievingLetterReady,

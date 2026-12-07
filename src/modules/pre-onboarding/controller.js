@@ -279,11 +279,29 @@
         shuttlePickupOptIn: document.getElementById('intakeShuttleOptIn').checked
       });
       const isBgvReady = ['ready', 'cleared'].includes(String(bgvVal || '').trim().toLowerCase());
-      joinee.bgvStatus = isBgvReady ? 'Cleared' : bgvVal;
-      joinee.BGV_Status = joinee.bgvStatus;
+      joinee.bgvStatus = bgvVal;
+      joinee.BGV_Status = isBgvReady ? 'Cleared' : bgvVal;
+      joinee.backgroundVerification = bgvVal;
+      if (joinee.intake && typeof joinee.intake === 'object') {
+        joinee.intake.backgroundVerification = bgvVal;
+        joinee.intake.bgvStatus = bgvVal;
+      }
       event.target.reset();
       closeOverlay('preOnboardingOverlay');
       const syncResult = await global.syncJoineeToSheet(joinee, isBgvReady);
+      if (syncResult && syncResult.status === 'confirmed') {
+        joinee.syncStatus = 'synced';
+        if (syncResult.data && syncResult.data.emailSent === true) {
+          joinee.emailStatus = 'Sent';
+          joinee.lastEmailSentAt = syncResult.data.lastEmailSentAt || new Date().toISOString();
+        } else if (syncResult.data && syncResult.data.emailStatus) {
+          joinee.emailStatus = syncResult.data.emailStatus;
+        }
+      } else if (syncResult && syncResult.data && syncResult.data.error) {
+        joinee.syncStatus = 'unsynced';
+        joinee.emailStatus = `Sync failed: ${syncResult.data.error}`;
+      }
+      if (typeof global.persistRoster === 'function') global.persistRoster();
       global.renderAll();
       if (syncResult && syncResult.data && syncResult.data.emailSent === true) {
         global.showToast('Verification saved · Sheet synced · Access email sent!');
