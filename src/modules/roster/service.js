@@ -536,7 +536,7 @@
   function normalizeComplianceFields(joinee) {
     if (!joinee || typeof joinee !== 'object') return joinee;
     const ops = joinee.operations && typeof joinee.operations === 'object' ? joinee.operations : {};
-    const bgvRaw = String(joinee.BGV_Status || joinee.bgvStatus || joinee.bgv || ops.bgv || '').trim();
+    const bgvRaw = String(joinee.BGV_Status || joinee.bgvStatus || joinee.bgv || ops.bgvStatus || ops.bgv || '').trim();
     const bgvLower = bgvRaw.toLowerCase();
     const BGV_Status = (bgvLower === 'ready' || bgvLower === 'cleared') ? 'Cleared' : bgvRaw;
 

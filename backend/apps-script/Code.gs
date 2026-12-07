@@ -51,8 +51,9 @@ function normalizeHrVerified_(value) {
 
 function isCandidateComplianceCleared_(record) {
   if (!record || typeof record !== 'object') return false;
-  const bgv = normalizeBgvStatus_(record.BGV_Status || record.bgvStatus || record.bgv);
-  // TODO: future compliance gates can be added here
+  const ops = record.operations && typeof record.operations === 'object' ? record.operations : {};
+  const bgv = normalizeBgvStatus_(record.BGV_Status || record.bgvStatus || record.bgv || ops.bgvStatus || ops.bgv);
+  // TODO: add additional pre-onboarding gates later
   return bgv === 'Cleared';
 }
 
@@ -390,7 +391,11 @@ function upsertRosterRecord_(joinee, markCreated) {
     NotificationsJSON: JSON.stringify(Array.isArray(joinee.notifications) ? joinee.notifications : safeParse_(existingMap.NotificationsJSON, [])),
     Department: String(joinee.department || existingMap.Department || ''),
     OperationsJSON: JSON.stringify(joinee.operations !== undefined ? joinee.operations : safeParse_(existingMap.OperationsJSON, {})),
-    BGV_Status: normalizeBgvStatus_(joinee.BGV_Status || joinee.bgvStatus || joinee.bgv || existingMap.BGV_Status || ''),
+    BGV_Status: normalizeBgvStatus_(
+      joinee.BGV_Status || joinee.bgvStatus || joinee.bgv ||
+      (joinee.operations && joinee.operations.bgvStatus) ||
+      existingMap.BGV_Status || ''
+    ),
     Resignation_Status: normalizeResignationStatus_(
       joinee.Resignation_Status || joinee.resignationStatus || existingMap.Resignation_Status || '',
       joinee.relievingLetterReady,
@@ -471,11 +476,20 @@ function handleUpsertAction_(payload) {
     if (saved.record.Portal_Status === 'REVOKED' || saved.record.Portal_Status === 'HANDED_OVER') {
       return {
         ok: true,
+        synced: true,
         emailSent: false,
         emailStatus: saved.record.Portal_Status === 'HANDED_OVER'
           ? 'Revoked: myJSW credentials issued'
-          : 'Blocked: portal access revoked',
-        synced: true
+          : 'Blocked: portal access revoked'
+      };
+    }
+    if (String(saved.record.Email_Sent_At || '').trim()) {
+      return {
+        ok: true,
+        synced: true,
+        emailSent: false,
+        emailStatus: 'Already sent',
+        lastEmailSentAt: saved.record.Email_Sent_At
       };
     }
     const emailRes = sendOnboardingCredentialsEmail_(Object.assign({}, joinee, {
@@ -483,12 +497,13 @@ function handleUpsertAction_(payload) {
     }));
     return {
       ok: true,
+      synced: true,
       emailSent: emailRes.emailSent,
       emailStatus: emailRes.emailStatus,
       lastEmailSentAt: emailRes.lastEmailSentAt
     };
   }
-  return { ok: true };
+  return { ok: true, synced: true };
 }
 
 function handleSyncAllAction_(payload) {

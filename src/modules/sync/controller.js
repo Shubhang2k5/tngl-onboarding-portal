@@ -153,6 +153,10 @@ async function postToGoogleSheet(payload) {
   updateSheetButtonUi();
   if (rosterWrite && !navigator.onLine) hasUnconfirmedRosterEdits = true;
   try {
+    if (outgoingPayload && typeof outgoingPayload === 'object' && !outgoingPayload.hrPasscode && typeof sessionStorage !== 'undefined') {
+      const hrPasscode = sessionStorage.getItem('tngl_hr_passcode');
+      if (hrPasscode) outgoingPayload.hrPasscode = hrPasscode;
+    }
     const { status, data: responseData, detail } =
       await TNGLAppsScriptClient.post(googleSheetUrl, outgoingPayload);
 
@@ -168,7 +172,7 @@ async function postToGoogleSheet(payload) {
       updateSheetButtonUi();
       if (emailRequest && !emailSuppressed) setSheetEmailStatus(status, detail);
     }
-    return { status, data: responseData, emailStatus: emailRequest ? (emailSuppressed ? 'dry-run' : status) : undefined };
+    return { status, data: responseData, detail, emailStatus: emailRequest ? (emailSuppressed ? 'dry-run' : (responseData && responseData.emailStatus) || status) : undefined };
   } catch (error) {
     if (requestVersion === sheetConnectionVersion) {
       sheetSyncStatus = 'unconfirmed';
@@ -186,6 +190,9 @@ async function postToGoogleSheet(payload) {
 
 function syncJoineeToSheet(j, sendWelcomeEmail) {
   if (!j) return;
+  if (typeof TNGLAuthService !== 'undefined' && typeof TNGLAuthService.normalizeComplianceFields === 'function') {
+    TNGLAuthService.normalizeComplianceFields(j);
+  }
   return postToGoogleSheet({
     action: 'upsert',
     joinee: j,

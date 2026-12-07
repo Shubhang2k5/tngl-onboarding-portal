@@ -262,13 +262,14 @@
     }
 
     try {
+      const bgvVal = document.getElementById('intakeBgvStatus').value;
       global.TNGLPreOnboardingService.submitIntake(joinee, {
         intakeSource: document.getElementById('intakeSource').value,
         resignationAccepted: document.getElementById('intakeResignationAccepted').checked,
         lwd: document.getElementById('intakeLwd').value,
         buyout: document.getElementById('intakeBuyout').checked,
         relievingLetterReady: document.getElementById('intakeRelievingLetter').checked,
-        bgvStatus: document.getElementById('intakeBgvStatus').value,
+        bgvStatus: bgvVal,
         aadhaarName: document.getElementById('intakeNameAadhaar').value,
         panName: document.getElementById('intakeNamePan').value,
         bankName: document.getElementById('intakeNameBank').value,
@@ -277,11 +278,24 @@
         townshipQuartersOptIn: document.getElementById('intakeTownshipOptIn').checked,
         shuttlePickupOptIn: document.getElementById('intakeShuttleOptIn').checked
       });
+      const isBgvReady = ['ready', 'cleared'].includes(String(bgvVal || '').trim().toLowerCase());
+      joinee.bgvStatus = isBgvReady ? 'Cleared' : bgvVal;
+      joinee.BGV_Status = joinee.bgvStatus;
       event.target.reset();
       closeOverlay('preOnboardingOverlay');
-      const syncResult = await global.syncJoineeToSheet(joinee, false);
+      const syncResult = await global.syncJoineeToSheet(joinee, isBgvReady);
       global.renderAll();
-      global.showToast(`Verification saved; Sheet sync ${syncResult.status}`);
+      if (syncResult && syncResult.data && syncResult.data.emailSent === true) {
+        global.showToast('Verification saved · Sheet synced · Access email sent!');
+      } else if (syncResult && syncResult.data && syncResult.data.error) {
+        global.showToast(`Sync failed: ${syncResult.data.error}`);
+      } else if (syncResult && syncResult.data && syncResult.data.emailStatus) {
+        global.showToast(`Verification saved · Sheet ${syncResult.status} · ${syncResult.data.emailStatus}`);
+      } else if (syncResult && syncResult.detail) {
+        global.showToast(`Verification saved · ${syncResult.detail}`);
+      } else {
+        global.showToast(`Verification saved; Sheet sync ${syncResult ? syncResult.status : 'pending'}`);
+      }
     } catch (error) {
       global.showToast(error instanceof Error ? error.message : String(error));
     }
