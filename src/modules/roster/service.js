@@ -388,18 +388,20 @@
         throw new Error('Apps Script returned HTML instead of JSON — check that deployment access is set to Anyone and URL ends in /exec');
       }
       let data = null;
+      let parseFailed = false;
       try {
         data = rawText ? JSON.parse(rawText) : null;
       } catch (e) {
         data = null;
+        parseFailed = !!String(rawText || '').trim();
       }
-      const status = !res.ok || (data && data.ok === false)
+      const status = !res.ok || parseFailed || (data && data.ok === false)
         ? 'failed'
         : data && data.ok === true
           ? 'confirmed'
           : 'unconfirmed';
       const errMsg = status === 'failed'
-        ? (data?.error || data?.emailStatus || `HTTP ${res.status}` || 'Unable to reach Apps Script')
+        ? (parseFailed ? 'Invalid JSON response from Apps Script' : (data?.error || data?.emailStatus || `HTTP ${res.status}` || 'Unable to reach Apps Script'))
         : (data?.error || '');
       return { status, data, detail: errMsg };
     } catch (err) {
